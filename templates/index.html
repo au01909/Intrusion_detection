@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Object Detection System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>🔬 Advanced Object Detection & Tracking System</h1>
+        
+        <div class="main-video">
+            <div id="videoContainer">
+                <img src="{{ url_for('video_feed') }}" 
+                     alt="Advanced Detection Feed" 
+                     id="videoFeed"
+                     onerror="handleVideoError()"
+                     onload="handleVideoLoad()">
+                <div id="loadingMessage" class="loading-message" style="display: none;">
+                    📹 Loading video feed...
+                </div>
+                <div id="errorMessage" class="error-message" style="display: none;">
+                    ❌ Video feed unavailable. Check camera permissions and try refreshing.
+                </div>
+            </div>
+        </div>
+        
+        <div class="control-panel">
+            <div class="primary-controls">
+                <button onclick="toggleDetection()" id="toggleBtn" class="btn-primary">Toggle Detection</button>
+                <button onclick="resetSystem()" id="resetBtn" class="btn-secondary">Reset System</button>
+                <button onclick="refreshVideo()" id="refreshBtn" class="btn-secondary">Refresh Video</button>
+                <button onclick="refreshStats()" id="statsBtn" class="btn-secondary">Refresh Stats</button>
+                <div class="status" id="status">Detection: ON</div>
+            </div>
+            
+            <div class="advanced-controls">
+                <div class="control-group">
+                    <label for="sensitivitySlider">Detection Sensitivity:</label>
+                    <input type="range" id="sensitivitySlider" min="300" max="2500" value="800" step="100">
+                    <span id="sensitivityValue">800</span>
+                </div>
+                
+                <div class="control-group">
+                    <label>Private Area Coordinates:</label>
+                    <div class="coordinate-inputs">
+                        <input type="number" id="x1" placeholder="X1" value="200">
+                        <input type="number" id="y1" placeholder="Y1" value="150">
+                        <input type="number" id="x2" placeholder="X2" value="450">
+                        <input type="number" id="y2" placeholder="Y2" value="350">
+                        <button onclick="updatePrivateArea()" class="btn-small">Update Area</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- FIXED: Statistics Panel with Better Structure -->
+        <div class="statistics-panel" id="statisticsPanel">
+            <h3>🎯 System Statistics <span id="lastUpdated" class="update-time"></span></h3>
+            <div class="stats-grid">
+                <div class="stat-item">
+                    <span class="stat-label">Frames Processed:</span>
+                    <span class="stat-value" id="frameCount">Loading...</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Active Trackers:</span>
+                    <span class="stat-value" id="activeTrackers">Loading...</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Activity Level:</span>
+                    <span class="stat-value" id="activityLevel">Loading...</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Detection Rate:</span>
+                    <span class="stat-value" id="detectionRate">Loading...</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">System Status:</span>
+                    <span class="stat-value" id="systemStatus">Loading...</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Total Detections:</span>
+                    <span class="stat-value" id="totalDetections">Loading...</span>
+                </div>
+            </div>
+            
+            <!-- Debug Information -->
+            <div class="debug-info" id="debugInfo" style="margin-top: 15px; font-size: 12px; color: #ccc;">
+                <div>Last API Call: <span id="lastApiCall">Never</span></div>
+                <div>API Status: <span id="apiStatus">Unknown</span></div>
+            </div>
+        </div>
+        
+        <div class="features-info">
+            <h3>🚀 Advanced Features Implemented</h3>
+            <div class="features-grid">
+                <div class="feature-item">
+                    <h4>🎯 Hybrid Detection System</h4>
+                    <p>Motion + Static object detection for comprehensive coverage</p>
+                </div>
+                <div class="feature-item">
+                    <h4>📐 Enhanced Object Classification</h4>
+                    <p>Identifies persons, vehicles, and other objects with confidence scores</p>
+                </div>
+                <div class="feature-item">
+                    <h4>🔄 Real-time Statistics</h4>
+                    <p>Live performance monitoring with automatic updates</p>
+                </div>
+                <div class="feature-item">
+                    <h4>🎨 Advanced Visualization</h4>
+                    <p>Color-coded bounding boxes with enhanced corner markers</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let statisticsInterval;
+        let videoErrorCount = 0;
+        let statsErrorCount = 0;
+        
+        // FIXED: Enhanced statistics update function
+        async function updateStatistics() {
+            
+
+            try {
+                console.log('Fetching statistics...');
+                document.getElementById('apiStatus').textContent = 'Fetching...';
+                
+                const response = await fetch('/get_statistics');
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                const stats = await response.json();
+                console.log('Statistics received:', stats);
+                
+                // FIXED: Safe value assignment with null checks
+                document.getElementById('frameCount').textContent = 
+                    (stats.frame_count !== undefined && stats.frame_count !== null) ? stats.frame_count : '0';
+                
+                document.getElementById('activeTrackers').textContent = 
+                    (stats.active_trackers !== undefined && stats.active_trackers !== null) ? stats.active_trackers : '0';
+                
+                document.getElementById('systemStatus').textContent = stats.system_status || 'Unknown';
+                
+                document.getElementById('totalDetections').textContent = 
+                    (stats.total_detections !== undefined && stats.total_detections !== null) ? stats.total_detections : '0';
+                
+                // FIXED: Safe activity level calculation
+                let activityPercent = 0;
+                if (stats.current_activity !== undefined && stats.current_activity !== null && !isNaN(stats.current_activity)) {
+                    activityPercent = Math.min(100, stats.current_activity * 1000);
+                }
+                document.getElementById('activityLevel').textContent = `${activityPercent.toFixed(1)}%`;
+                
+                // FIXED: Safe detection rate calculation
+                let detectionRate = 0;
+                if (stats.detection_rate !== undefined && stats.detection_rate !== null && !isNaN(stats.detection_rate)) {
+                    detectionRate = stats.detection_rate;
+                }
+                document.getElementById('detectionRate').textContent = `${detectionRate.toFixed(1)} obj/sec`;
+                
+                // Update debug information
+                const now = new Date().toLocaleTimeString();
+                document.getElementById('lastUpdated').textContent = `(Updated: ${now})`;
+                document.getElementById('lastApiCall').textContent = now;
+                document.getElementById('apiStatus').textContent = 'Success';
+                
+                // Reset error count on success
+                statsErrorCount = 0;
+                
+            } catch (error) {
+                console.error('Error fetching statistics:', error);
+                statsErrorCount++;
+                
+                // Update debug information
+                document.getElementById('apiStatus').textContent = `Error: ${error.message}`;
+                document.getElementById('lastApiCall').textContent = new Date().toLocaleTimeString();
+                
+                // Show error in statistics after multiple failures
+                if (statsErrorCount > 3) {
+                    ['frameCount', 'activeTrackers', 'activityLevel', 'detectionRate', 'systemStatus', 'totalDetections'].forEach(id => {
+                        document.getElementById(id).textContent = 'Error';
+                    });
+                }
+            }
+        }
+
+        
+        // FIXED: Manual refresh function
+        async function refreshStats() {
+            console.log('Manual stats refresh requested');
+            document.getElementById('apiStatus').textContent = 'Manual refresh...';
+            await updateStatistics();
+        }
+        
+        function startStatisticsUpdate() {
+            console.log('Starting statistics updates...');
+            stopStatisticsUpdate();
+            
+            // Update immediately
+            updateStatistics();
+            
+            // Then update every 2 seconds
+            statisticsInterval = setInterval(updateStatistics, 2000);
+        }
+
+        function stopStatisticsUpdate() {
+            if (statisticsInterval) {
+                clearInterval(statisticsInterval);
+                statisticsInterval = null;
+                console.log('Statistics updates stopped');
+            }
+        }
+        
+        // Video handling functions
+        function handleVideoError() {
+            videoErrorCount++;
+            document.getElementById('errorMessage').style.display = 'block';
+            document.getElementById('loadingMessage').style.display = 'none';
+            
+            if (videoErrorCount < 3) {
+                setTimeout(refreshVideo, 2000);
+            }
+        }
+        
+        function handleVideoLoad() {
+            document.getElementById('errorMessage').style.display = 'none';
+            document.getElementById('loadingMessage').style.display = 'none';
+            videoErrorCount = 0;
+        }
+        
+        function refreshVideo() {
+            document.getElementById('loadingMessage').style.display = 'block';
+            document.getElementById('errorMessage').style.display = 'none';
+            
+            const videoFeed = document.getElementById('videoFeed');
+            const currentSrc = videoFeed.src;
+            videoFeed.src = '';
+            setTimeout(() => {
+                videoFeed.src = currentSrc + '?t=' + new Date().getTime();
+            }, 100);
+        }
+        
+        // Control functions
+        async function toggleDetection() {
+            try {
+                const response = await fetch('/toggle_detection');
+                const data = await response.json();
+                const status = document.getElementById('status');
+                status.textContent = `Detection: ${data.status.toUpperCase()}`;
+                status.className = `status ${data.status}`;
+                
+                console.log(`Detection ${data.status}`);
+                
+                // Update statistics immediately after toggle
+                setTimeout(updateStatistics, 500);
+                
+            } catch (error) {
+                console.error('Error toggling detection:', error);
+                alert('Failed to toggle detection. Please check your connection.');
+            }
+        }
+
+        async function resetSystem() {
+            try {
+                const response = await fetch('/reset_system');
+                alert('System reset complete! All trackers and background models have been reinitialized.');
+                
+                // Refresh both video and statistics
+                refreshVideo();
+                setTimeout(updateStatistics, 1000);
+                
+            } catch (error) {
+                console.error('Error resetting system:', error);
+                alert('Failed to reset system. Please try again.');
+            }
+        }
+
+        async function updatePrivateArea() {
+            const x1 = document.getElementById('x1').value;
+            const y1 = document.getElementById('y1').value;
+            const x2 = document.getElementById('x2').value;
+            const y2 = document.getElementById('y2').value;
+            
+            try {
+                const response = await fetch(`/set_private_area/${x1}/${y1}/${x2}/${y2}`);
+                const data = await response.json();
+                alert('Private area updated successfully!');
+                
+                // Update statistics after area change
+                setTimeout(updateStatistics, 500);
+                
+            } catch (error) {
+                console.error('Error updating private area:', error);
+                alert('Failed to update private area.');
+            }
+        }
+
+        // Sensitivity slider functionality
+        const slider = document.getElementById('sensitivitySlider');
+        const valueDisplay = document.getElementById('sensitivityValue');
+
+        slider.addEventListener('input', function() {
+            valueDisplay.textContent = this.value;
+        });
+
+        slider.addEventListener('change', async function() {
+            try {
+                const response = await fetch(`/adjust_sensitivity/${this.value}`);
+                console.log('Sensitivity updated to:', this.value);
+                
+                // Update statistics after sensitivity change
+                setTimeout(updateStatistics, 500);
+                
+            } catch (error) {
+                console.error('Error updating sensitivity:', error);
+            }
+        });
+
+        // FIXED: Improved initialization
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('Page loaded, initializing...');
+            
+            // Show loading message initially
+            document.getElementById('loadingMessage').style.display = 'block';
+            
+            // Start statistics updates after a short delay
+            setTimeout(() => {
+                startStatisticsUpdate();
+            }, 1000);
+        });
+        
+        // Auto-refresh video if it stops loading
+        setInterval(function() {
+            const video = document.getElementById('videoFeed');
+            if (video.naturalWidth === 0 && videoErrorCount < 5) {
+                refreshVideo();
+            }
+        }, 10000);
+        
+        // Debug: Log when page becomes visible/hidden
+        document.addEventListener('visibilitychange', function() {
+            if (document.hidden) {
+                console.log('Page hidden, stopping stats updates');
+                stopStatisticsUpdate();
+            } else {
+                console.log('Page visible, resuming stats updates');
+                startStatisticsUpdate();
+            }
+        });
+    </script>
+</body>
+</html>
